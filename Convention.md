@@ -3,12 +3,12 @@
   - 같은 역할을 하는 기능은 용어를 통일합니다. Ex) go, skip 중 택 1
 
 ### Func Convention
-  - 첫줄과 마지막 줄에 줄바꿈
+  - 코드 첫줄은 비워줍니다. 
 
 ```swift
  
 func testExample(input: String, with: Int) -> Void {
-    
+    //첫줄 비우기
     //some code start in this line
     //ing....
     //some code end in this line
@@ -17,7 +17,7 @@ func testExample(input: String, with: Int) -> Void {
 ```
 
 ### Mark Convention
- - 코드 바로 위 띄어쓰기 없이 합니다.
+ - 코드 바로 위, 띄어쓰기 없이 합니다.
 
 ```swift
 
