@@ -1,13 +1,8 @@
-- Overall Rule
-  - 줄임말을 사용하지 않는다. Ex) 5sec -> 5second
-  - 데시벨은 dB로 작성한다. camelCase와 무관
-  - 같은 역할을 하는 기능은 용어를 통일한다. Ex) go, skip 중 택 1
+### Naming Convention
+  - 기본적으로 Full Name을 사용합니다. Ex) 5sec -> 5second
+  - 같은 역할을 하는 기능은 용어를 통일합니다. Ex) go, skip 중 택 1
 
-- ViewController UI Convention
-  - extension
-  - 작성 방법
-
-- func Convention
+### Func Convention
   - 첫줄과 마지막 줄에 줄바꿈
 
 ```swift
@@ -21,19 +16,12 @@ func testExample(input: String, with: Int) -> Void {
 
 ```
 
-- Mark Convention
+### Mark Convention
+ - 코드 바로 위 띄어쓰기 없이 합니다.
 
 ```swift
 
-    // MARK: - Properties //위와 아랫 줄을 비운다.
-    
-```
-
-
-- Init Convention
-
-```swift
-
-    let viewController = UIViewController() // .init을 지양함.
+    // MARK: - Methods 
+    extension ReviewListViewController {
     
 ```
