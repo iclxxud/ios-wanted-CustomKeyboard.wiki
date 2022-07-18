@@ -1,9 +1,11 @@
-📃 Git Branch 전략
+## 📃 Git Branch 전략
 
-main
+- main
+  - develop
+    - feat
+      - review_list_view
+      - keyboard
+      - network
 
-develop
-
-
-feat/review_list_viewfeat/keyboard
-feat/network
+    - test
+      - keyboard
