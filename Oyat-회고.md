@@ -1,10 +1,118 @@
 # <고민한 부분>
 
-### Compositional Layout:
+### CollectionViewCell protocol로 더나은 재사용 식별자 사용하기
 
-### MVVM 관련:
+cell부분을 protocol로 적용해볼 수도 있다는 피드백을 받고 고민하고 적용해보았습니다.
 
-### 키보드 관련:
+- 1차원적으로 사용하는 방법 1 : 단순 문자열로 만들기
+String으로 받기 때문에 오타라도 난다면... 좋지 못한 방법일 것입니다.
+
+```swift
+// in a set up method
+collectionView.register(
+    CustomCollectionViewCell.self, 
+    forCellWithReuseIdentifier: "CustomCollectionViewCell"
+)
+// in cellForItem(at:)
+collectionView.dequeueReusableCell(
+    withReuseIdentifier: "CustomCollectionViewCell"
+    for: indexPath
+)
+```
+
+- 좀 더 개선한 방법 2 : 단순 문자열을 static let으로 이동해 만들기
+이번 프로젝트에서 사용했고 저번 프로젝트도 이런 식으로 작성을 했었습니다. 근데 찾아보니 이 또한 나중에 문제가 생길 수도 있다고 합니다.
+
+```swift
+final class CustomCollectionViewCell: UICollectionViewCell {
+    static let reuseIdentifier = "CustomCollectionViewCell"
+}
+```
+
+- 또 다른 문제 -> 나중에 클래스 이름이 변경된다면?
+
+### 최종 해결 방법
+ - 프로토콜로 빼고 extension으로 
+```swift
+protocol ReuseIdentifying {
+    static var reuseIdentifier: String { get }
+}
+
+extension ReuseIdentifying {
+    static var reuseIdentifier: String {
+        return String(describing: Self.self) 
+    }
+}
+```
+- 실제 사용 시 extension으로 빼줬긴 때문에 개별적으로 적용할 필요가 사라집니다.
+
+```swift
+extension UICollectionViewCell: ReuseIdentifying {}
+```
+
+*Self.self
+- 문맥에 따라 다른 의미를 갖는다. 
+  - protocol 내부에서의 Self 의미: 해당 protocol을 채택한 타입을 의미
+  - Class에서의 Self 의미:
+    - 해당 인스턴스의 타입 자체를 표현
+    - 메소드 시그니처에서 결과값으로만 사용 가능
+    - 메소드 몸체에는 사용 불가
+- Self는 type그 자체를 의미: 타입을 정의할때 사용
+- Self.self는 type object를 의미: 타입을 넘길때 사용
+
+[참고자료](https://medium.com/bleeding-edge/nicer-reuse-identifiers-with-protocols-in-swift-97d18de1b2df)
+
+### Data(contentsOf:)를 사용하면 안되는 이유
+
+ReviewListView의 API로 부터 받아온 이미지 데이터를 로드하기 위해서 초반에 extension으로 아래와 같이 작성했었습니다. 물론 작동은 정상적으로 작동하지만 멘토링으로 `Data(contentOf:)`의 사용하지 않는 것이 되도록 좋고 그대로 사용한다면 사용하는 이유가 있는지 피드백을 받게 되었다.
+
+- 정상적으로 작동하는데 왜 사용하면 안될까? 
+`DispatchQueue.global().async`로 감싸주어 스레드 문제는 해결되었지만 권장하지 않는다.
+먼저 main스레드를 멈추는 문제는 해결했지만 여전히 GCD의 제한된 작업 스레드 중 하나를 묶는 셈이 된다.
+이는 직접적이진 않아도 간접적으로 성능에 영향을 준다.
+또한 URLSession과 달리 작업에 대한 의미 있는 진단을 수행할 수 없다.
+URLSession에서는 오류가 네트워크 오류인지, HTTP오류인지, Contents오류인지 등을 판별할 수 있지만 Data(contentsOf:)는 이를 확인이 불가하다.
+
+애플 공식문서에서는 `contentsOf: url` 자체가 동기식이고 네트워크 기반 URL의 경우 느린 네트워크에서 수십 초 당안 현재 스레드를 차단해 사용자 경험을 저하시키고 iOS에서는 앱이 종료될 수 있음으로 파일이 아닌 URL의 경우 URLSession 클래스의 dataTask(with:completionHandler:) 메서드를 사용하는 것을 권장합니다.
+
+핵심은 `Data(contentOf: url)`는 기본적으로 동기적으로 즉 순차적으로 작동하는 아이임으로 억지로 `DispatchQueue.global().async`를 감싸서 백그라운드 스레드에서 비동기로 작동 시키는 것을 애플에서는 dataTask(with:completionHandler:) 메서드로 `contentOf: url` 메서드를 대체하길 바라는 거죠. dataTask를 씀으로 1.간접적인 성능 문제 해결과 2.오류 판별의 이점을 확보할 수 있게 됩니다.
+
+```swift
+//변경 전
+extension UIImageView {
+    func load(url: URL) {
+        DispatchQueue.global().async { [weak self] in
+            if let data = try? Data(contentsOf: url) {
+                if let image = UIImage(data: data) {
+                    DispatchQueue.main.async {
+                        self?.image = image
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+```swift
+//변경 후
+extension UIImageView {
+    func load(url: URL) {
+        URLSession.shared.dataTask(with: url) { data, response, error in
+            guard
+                let data = data, error == nil,
+                let image = UIImage(data: data)
+                else { return }
+            DispatchQueue.main.async() { [weak self] in
+                self?.image = image
+            }
+        }.resume()
+    }
+}
+```
+
+[참고자료1](https://developer.apple.com/documentation/foundation/nsdata/1413892-init)
+[참고자료2](https://inuplace.tistory.com/1230)
 
 ## < 회고 >
 
